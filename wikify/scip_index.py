@@ -218,12 +218,16 @@ def _repair_doc_path(doc, project_dir: Path, base: str) -> None:
     if (doc.relative_path and (project_dir / doc.relative_path).is_file()
             and not doc.relative_path.startswith("..")):
         return
+    moniker_path = _path_from_moniker(doc, project_dir)
     if base not in ("", ".") and doc.relative_path:
         cand = os.path.normpath(os.path.join(base, doc.relative_path))
-        if (project_dir / cand).is_file():
+        # A spillover ``../`` path is relative to *some* ancestor, so the join can land on a
+        # real but WRONG file (``../__init__.py`` from ``pkg/sub`` → ``pkg/__init__.py`` for
+        # what is really ``pkg/sub/__init__.py``), silently replacing that module. When the
+        # moniker names a different existing file, the moniker wins.
+        if (project_dir / cand).is_file() and (moniker_path is None or moniker_path == cand):
             doc.relative_path = cand
             return
-    moniker_path = _path_from_moniker(doc, project_dir)
     if moniker_path is not None:
         doc.relative_path = moniker_path
 

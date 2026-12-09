@@ -78,6 +78,7 @@ wikify-repo/
     ast_fallback.py   # Stage 1: AST recovery for files pyright crashes on (§10.1)
     bazel_cc.py       # Stage 1: bazel build+aquery → compile_commands.json for scip-clang (§10.1)
     languages.py      # Stage 1: language registry/detection; on-demand TS/Go/Rust indexers (§10.8)
+    lean_index.py     # Stage 1: Lean 4 — Lake .ilean files → SCIP (§10.8a)
     graph.py          # SymbolGraph model: symbols, edges, callers/callees, devirtualize (§10.2)
     diff.py           # Stage 2: reconcile state vs new index
     evidence.py       # Stage 4: tests-as-spec
@@ -661,6 +662,41 @@ tsconfig), `scip-go` (module root, needs go.mod), `rust-analyzer scip` (writes `
   them all (`<slug>.scip` + `<slug>.*.scip`), so a polyglot repo becomes one graph.
 Pinning tests: `tests/test_languages.py` (detection, registry, announced auto-install +
 opt-out + failure-skip).
+
+### 10.8a Lean 4 — `wikify/lean_index.py`
+There is no SCIP indexer for Lean, and none is needed: every `lake build` writes, per module, an
+`.ilean` JSON file — the data the Lean language server answers go-to-definition and
+find-references from. `lean_index` converts those files into a SCIP index; the graph, packets,
+lint, catalog and coverage then run unchanged.
+- **Input** — `.lake/build/lib/lean/**/*.ilean` of the root package (dependencies under
+  `.lake/packages` excluded). `decls`: `name → [full range, selection range]` (0-based lines; the
+  full range spans the doc comment and attributes) → a Definition occurrence at the selection
+  range with the full range as its enclosing range. `references`:
+  `{"c": {"m": <module>, "n": <name>}} → usages` → reference occurrences; `build_graph` turns a
+  reference inside a definition's enclosing range into an edge, as for every language. Only
+  constants declared in the package's own modules are emitted (Init / Lean / Std / Mathlib have
+  no home here). An `.ilean` whose source file no longer exists (a deleted module's leftover) is
+  skipped.
+- **Metadata from source** — the kind from the declaration keyword (`def`/`abbrev`/`theorem`/
+  `structure`/`class`/`inductive`/`instance`/…; modifiers and attributes skipped), the doc
+  comment from the `/-- … -/` between the full-range start and the name, and a short signature
+  (keyword up to `:=` / `where` / `|`) stored as a fenced block so catalogs show it.
+- **Monikers** — `scip-lean lake <package> 0 <descriptors>`; `<package>` is the Lake package name
+  (`lakefile.toml` `name`, `lakefile.lean` `package`, else the most common root module). Dotted
+  name components become namespace descriptors, a `structure`/`class`/`inductive` prefix a type
+  descriptor (so fields and methods sit under their type), the last component a term. A Lean name
+  is unique only per environment, so **private names** (`_private.<Mod>.0.<Name>`, mangling
+  stripped) and **names that two separate roots both define** (each executable's top-level
+  `main`) get a leading module namespace descriptor. Namespace descriptors never enter the
+  catalog anchor, so anchors stay the plain qualified name.
+- **Freshness** — `ensure_built` compares each `.ilean` with its source; when any is missing or
+  older and `lake` resolves (PATH, or `~/.elan/bin`), it runs `lake build` (announced). A failed
+  build is not fatal: whatever `.ilean` files exist are indexed and the stale modules are listed.
+  Existing `.ilean` files are enough to index without `lake` on PATH.
+- **Registry** — `LANGS["lean"]` (exts `.lean`; markers `lakefile.toml`, `lakefile.lean`,
+  `lean-toolchain`; suffix `.lean.scip`) is in `AUTO_RUN`; `.lake` is skipped by detection.
+Pinning tests: `tests/test_lean_index.py` (decls/refs → graph and edges, type descriptors, private
+names, two-roots `main`, detection, staleness).
 
 ### 10.9 Synthesis lens + host-registration (realized)
 Two thin, high-leverage additions realized post-v1 (design.md Decisions log):

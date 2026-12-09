@@ -12,6 +12,8 @@ pages for the units this picks.
 
 from __future__ import annotations
 
+import re
+
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
@@ -64,7 +66,7 @@ def _excluded(path: str, excludes: tuple[str, ...]) -> bool:
 
 def _concept_slug(module: str) -> str:
     """Readable concept slug from a module path (drop top package + extension)."""
-    p = module[:-3] if module.endswith(".py") else module
+    p = re.sub(r"\.(py|lean)$", "", module)
     parts = [seg for seg in p.split("/") if seg and seg != "__init__"]
     if parts and parts[0] in ("torchtitan", "src"):  # drop the umbrella package
         parts = parts[1:]

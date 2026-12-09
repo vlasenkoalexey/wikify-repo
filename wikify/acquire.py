@@ -103,6 +103,12 @@ def acquire(
     if src_path.exists():
         repo_dir = src_path.resolve()
         raw_code_abs = raw_code.resolve()
+        # A source named by its raw/code/<slug> path that is a SYMLINK to a checkout elsewhere
+        # keeps the raw/code path (not the link target): catalog source links are computed
+        # relative to repo_dir, and the target may sit outside the wiki repo, which would make
+        # every link climb out of it (non-portable).
+        if src_path.is_symlink() and src_path.absolute().parent.resolve() == raw_code_abs:
+            repo_dir = raw_code_abs / src_path.name
         # If the source is already under raw/code/ (e.g. `repo: raw/code/EasyDeL`), use it in
         # place — do NOT create a raw/code/<slug> symlink (it would be redundant and, if
         # absolute, non-portable). Only surface a symlink when the source lives elsewhere, and

@@ -167,6 +167,24 @@ def test_local_source_outside_raw_code_makes_relative_symlink(tmp_path):
     assert not os.path.isabs(os.readlink(link))                # relative, portable
 
 
+def test_raw_code_symlink_source_keeps_raw_code_path(tmp_path):
+    """`repo: raw/code/<slug>` where raw/code/<slug> is a symlink to a sibling checkout: the
+    repo_dir stays under raw/code, so catalog source links stay inside the wiki repo
+    (maxlean, 2026-12-09: links had climbed out to the symlink target)."""
+    ext = tmp_path / "elsewhere" / "myrepo"
+    ext.mkdir(parents=True)
+    _git(["init", "-q"], ext)
+    (ext / "f.txt").write_text("x")
+    _git(["add", "-A"], ext)
+    _git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"], ext)
+    raw = tmp_path / "raw"
+    (raw / "code").mkdir(parents=True)
+    (raw / "code" / "myrepo").symlink_to(ext, target_is_directory=True)   # absolute link
+    acq = acquire.acquire(str(raw / "code" / "myrepo"), "myrepo", raw)
+    assert acq.repo_dir == (raw / "code").resolve() / "myrepo"
+    assert (acq.repo_dir / "f.txt").exists()
+
+
 def test_clone_with_relative_raw_dir_no_nesting(tmp_path, monkeypatch):
     """Regression: with a RELATIVE raw_dir (the CLI's default `--root .`), the clone
     dest used to be resolved against cwd=raw/code twice → raw/code/raw/code/<slug>."""

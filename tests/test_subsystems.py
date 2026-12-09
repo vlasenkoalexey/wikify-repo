@@ -104,6 +104,18 @@ def test_subsystem_for_prefix_is_the_config_seed_form():
     assert subsystems.subsystem_for_prefix(g, "demo/nowhere") is None
 
 
+def test_subsystem_for_prefix_leaves_inner_pins_to_their_owners():
+    """Pinning both `demo` and `demo/core` builds disjoint pages: the parent keeps only what
+    no more specific pin claims (maxlean 2026-12-09: a `python/maxlean` pin swallowed the
+    checkpoint/tools/kernels pages' 45 modules)."""
+    g, _ = _g()
+    outer = subsystems.subsystem_for_prefix(g, "demo", slug="all", exclude_prefixes=["demo/core"])
+    assert outer is not None
+    assert not any(m.startswith("demo/core/") for m in outer.modules)
+    assert "demo/util/fmt.py" in outer.modules
+    assert subsystems.subsystem_for_prefix(g, "demo/core", exclude_prefixes=["demo/core"]) is None
+
+
 def test_render_agenda_and_scope():
     g, _ = _g()
     subs = subsystems.discover_subsystems(g, min_symbols=1)

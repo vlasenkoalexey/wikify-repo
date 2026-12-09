@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.2 - 2026-12-09
+
+### Added
+- **Lean 4 is a supported language** (`wikify/lean_index.py`, implementation.md §10.8a). No
+  third-party indexer: Lake's `.ilean` build files (declarations with full and name ranges, and
+  every reference) are converted into SCIP, so the graph, packets, lint, catalog and coverage are
+  unchanged. Kind, doc comment and signature come from the source; monikers are module-qualified
+  for private names and for names two executables both define. `prepare` runs `lake build` when
+  `.ilean` files are missing or older than their source. Registered as `languages: [lean]`
+  (auto-detected from `lakefile.toml` / `lakefile.lean` / `lean-toolchain`).
+
+### Fixed
+- A config `(subsystem: <dir>)` entry no longer swallows child directories that have their own
+  entries: the parent page keeps only the modules no more specific entry claims, and a planned
+  unit is owned by its most specific entry (previously the first listed).
+- A `repo: raw/code/<slug>` that is a symlink to a checkout elsewhere keeps the `raw/code` path:
+  relative catalog source links no longer climb out of the wiki repo to the link target.
+- Catalog paths and discovered concept slugs strip `.lean` like `.py`.
+
 ## 0.4.1 - 2026-10-03
 
 ### Added

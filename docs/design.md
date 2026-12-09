@@ -472,11 +472,13 @@ page-/file-level.
 | TS/JS | `scip-typescript` | uses/infers `tsconfig`. **On-demand indexer.** |
 | Go | `scip-go` | module root, needs `go.mod`. **On-demand indexer.** |
 | Rust | `rust-analyzer scip` | Cargo project. **On-demand indexer.** |
+| Lean 4 | Lake `.ilean` → SCIP (`wikify/lean_index.py`) | needs a `lake build`; reruns it when stale. No third-party indexer. |
 | Mixed / polyglot | all, merged | run per-language, union the SCIP indexes into one graph. |
 
 **Because grounding is SCIP (language-neutral), a language is a pluggable indexer** — everything
 downstream reads the symbol table, not a per-language AST (`wikify/languages.py`). Python + C++ ship
-with `setup-vendor.sh`; TS/JS, Go, Rust are **installed on demand**: `prepare` detects the language
+with `setup-vendor.sh`; Lean is converted from the build's own `.ilean` files (`implementation.md`
+§10.8a); TS/JS, Go, Rust are **installed on demand**: `prepare` detects the language
 (root marker or ≥3 source files) and, if the indexer is missing, **installs it automatically** —
 always announcing the exact command it runs, never silent. `--no-install-indexers` opts out
 (guidance printed, that language skipped, the rest still index). Rationale: ingest usually runs

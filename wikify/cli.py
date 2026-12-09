@@ -35,6 +35,7 @@ from . import (
     docs as docs_mod,
     fix as fix_mod,
     languages as lang_mod,
+    lean_index,
     lint,
     okf as okf_mod,
     packet,
@@ -333,7 +334,10 @@ def _derive_agenda(graph, cfg: RepoConfig, state: dict | None = None,
         pinned = [c for c in cfg.concepts if c.subsystem is not None]
         discovered_slugs = []
         for u in subs:
-            owner = next((c for c in pinned if _covers(c.subsystem, u.prefix)), None)
+            # the MOST SPECIFIC covering pin owns the unit (a parent pin listed first must
+            # not claim a child directory that has its own pin)
+            owners = [c for c in pinned if _covers(c.subsystem, u.prefix)]
+            owner = max(owners, key=lambda c: len(_norm_prefix(c.subsystem)), default=None)
             if owner is not None:
                 u.tier, u.reason, u.slug = subsystems_mod.TIER_DEEP, "config", owner.slug
         # Only DEEP units become concept pages; the rest are sections of their area page
@@ -351,9 +355,16 @@ def _derive_agenda(graph, cfg: RepoConfig, state: dict | None = None,
         discovered_slugs = [d.slug for d in discovered]
         seedmap.update({d.slug: d.seeds for d in discovered})
     # Config concepts seeded from a whole directory: re-derived every run.
+    # A parent pin keeps only the modules no more specific pin claims: pinning both
+    # `pkg` and `pkg/sub` builds two disjoint pages, not a `pkg` page that swallows `pkg/sub`.
+    pinned_prefixes = [_norm_prefix(c.subsystem) for c in cfg.concepts if c.subsystem is not None]
     for c in cfg.concepts:
         if c.subsystem is not None:
-            sub = subsystems_mod.subsystem_for_prefix(graph, c.subsystem, slug=c.slug)
+            mine = _norm_prefix(c.subsystem)
+            inner = [q for q in pinned_prefixes if q != mine and "::" not in q
+                     and _covers(mine, q)]
+            sub = subsystems_mod.subsystem_for_prefix(graph, c.subsystem, slug=c.slug,
+                                                      exclude_prefixes=inner)
             if sub is None:
                 typer.echo(f"warning: concept {c.slug}: no library module under "
                            f"'{c.subsystem}' (seeds: (subsystem: ...))", err=True)
@@ -385,6 +396,11 @@ def _write_areas(p: Paths, ag: Agenda, graph, note: str) -> None:
         p.wiki_slug, ag.subsystems, graph, p.slug, _today(), ag.umbrella)
     typer.echo(f"areas: {len(paths)} area page(s){f', {created} new' if created else ''} "
                f"under {p.wiki_rel}/areas/ {note}")
+
+
+def _norm_prefix(prefix: str) -> str:
+    p = prefix.strip().strip("/")
+    return "" if p == "." else p
 
 
 def _covers(config_prefix: str, unit_prefix: str) -> bool:
@@ -573,9 +589,12 @@ def prepare(
         out = lang_mod.scip_path(p.cache, slug, key)
         if not (reindex or not out.exists()):
             continue
-        if not lang_mod.ensure_indexer(lang, auto=install_indexers):
+        # Lean: existing .ilean files are enough to index; `lake` only refreshes stale ones.
+        prebuilt = key == "lean" and bool(lean_index.ilean_files(Path(acq.repo_dir)))
+        if not prebuilt and not lang_mod.ensure_indexer(lang, auto=install_indexers):
             continue
-        typer.echo(f"indexing {lang.label} with {lang.bin} ...")
+        typer.echo(f"indexing {lang.label} with "
+                   f"{'Lake .ilean files' if key == 'lean' else lang.bin} ...")
         try:
             lang.run(acq.repo_dir, out)
         except Exception as e:  # one language failing shouldn't abort the others
@@ -758,7 +777,7 @@ def finalize(
     elif cfg.source_url:
         map_base = cfg.source_url
     else:
-        map_base = os.path.relpath(Path(acq.repo_dir).resolve(), (p.wiki_slug / "catalog").resolve())
+        map_base = os.path.relpath(coverage_mod.repo_link_abs(acq.repo_dir), (p.wiki_slug / "catalog").resolve())
     (p.wiki_slug / "catalog").mkdir(parents=True, exist_ok=True)
     (p.wiki_slug / "catalog" / "index.md").write_text(
         coverage_mod.render_map(graph, p.wiki_slug, source_base=map_base, pages=(mode != "index"),
@@ -805,7 +824,7 @@ def finalize(
     elif cfg.source_url:
         src_base_for = lambda page: cfg.source_url  # noqa: E731
     else:
-        repo_abs = Path(acq.repo_dir).resolve()
+        repo_abs = coverage_mod.repo_link_abs(acq.repo_dir)
         src_base_for = lambda page: os.path.relpath(repo_abs, page.parent.resolve()).replace(os.sep, "/")  # noqa: E731
     okf_warn: list[str] = []
     concept_status: list[tuple[str, str]] = []
@@ -857,7 +876,7 @@ def finalize(
                            f"({len(rec.commits)} commit(s), {len(rec.rebuild)} rebuilt, {len(rec.relink)} relinked)")
     index_dir = p.wiki_slug.resolve()
     snapshot = okf_mod.snapshot_resource(
-        cfg.source_url, os.path.relpath(Path(acq.repo_dir).resolve(), index_dir).replace(os.sep, "/"))
+        cfg.source_url, os.path.relpath(coverage_mod.repo_link_abs(acq.repo_dir), index_dir).replace(os.sep, "/"))
     assemble.write_repo_index(
         p.wiki_slug, slug, acq.commit, scip_tool, concept_status, _today(), report=report,
         snapshot=snapshot, catalog_mode=mode,

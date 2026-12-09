@@ -26,6 +26,9 @@ synthesis in Python; never push linting into your prose.
   to skip instead). If prepare reports a language was skipped anyway (install failed — e.g.
   scip-go needs a Go toolchain), surface that to the user rather than ignoring it: the
   skipped language's symbols are absent from the wiki until it's installed and prepare re-runs.
+  **Lean 4** needs no indexer: `prepare` converts Lake's `.ilean` build files (running
+  `lake build` first when they are stale; `lake` from PATH or `~/.elan/bin`). Add `lean` to
+  `languages:` for a mixed repo whose config pins the list.
 
 ## Input — invoke with the repo to ingest
 You are called with a repo **URL or local path** (e.g. `wikify-ingest-repo

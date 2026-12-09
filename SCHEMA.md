@@ -113,8 +113,10 @@ the original plan — **read `design.md` "Decisions log" + `implementation.md` �
   is a pluggable indexer — downstream reads the symbol table, not a per-language AST. Python +
   C++ are bundled; **TS/JS, Go, Rust ship as on-demand indexers** — `prepare` detects the language
   and **auto-installs** a missing indexer, announcing the command it runs (opt out with
-  `--no-install-indexers`, which prints the guidance and skips that language). Each writes
-  `.cache/scip/<slug>.<lang>.scip`; `_graph` merges them all. See `implementation.md` §10.8.
+  `--no-install-indexers`, which prints the guidance and skips that language). **Lean 4** is
+  indexed from Lake's own `.ilean` build files (`wikify/lean_index.py`, no third-party indexer;
+  `lake build` reruns when they are stale). Each writes `.cache/scip/<slug>.<lang>.scip`;
+  `_graph` merges them all. See `implementation.md` §10.8 / §10.8a.
 - **Docs mode** (`source_type: docs`, `wikify/docs.py`): the prose track. Same
   Karpathy-synthesis-in-a-deterministic-shell, with the grounding anchor swapped from a SCIP
   symbol to a **source document + `#section`** and coverage from modules to **doc files**. Only

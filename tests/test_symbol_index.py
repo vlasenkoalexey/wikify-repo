@@ -236,6 +236,19 @@ def test_file_level_shard_with_empty_path_is_repaired(tmp_path):
     assert doc.relative_path == "torch_tpu/_versioned_so_loader.py"
 
 
+def test_spillover_join_onto_wrong_existing_file_defers_to_moniker(tmp_path):
+    """``../__init__.py`` joined onto the shard base can hit a real ancestor ``__init__.py``;
+    the moniker (``pkg.sub``) names the true file, so it must win over the join."""
+    repo = tmp_path / "repo"
+    (repo / "pkg" / "sub").mkdir(parents=True)
+    (repo / "pkg" / "__init__.py").write_text("def activate(): pass\n")
+    (repo / "pkg" / "sub" / "__init__.py").write_text("def uses_host_batch(b): pass\n")
+    doc = scip_pb2.Document(relative_path="../__init__.py")
+    doc.symbols.append(scip_pb2.SymbolInformation(symbol="scip-python python t 0.0.0 `pkg.sub`/uses_host_batch()."))
+    scip_index._repair_doc_path(doc, repo, "pkg/sub")
+    assert doc.relative_path == "pkg/sub/__init__.py"
+
+
 def test_relink_keeps_titles_out_of_the_anchor_key():
     lmap = {("old/m.md", "Sym"): ("new/m.md", "Sym")}
     text, n = relink.relink_text('see [`Sym`](../catalog/old/m.md#Sym "old/m.py:L3") and [x](../catalog/old/m.md#Sym)', lmap)

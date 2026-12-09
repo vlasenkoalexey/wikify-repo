@@ -197,11 +197,21 @@ def compute_report(
 # --------------------------------------------------------------------------- #
 # Catalog page generation (deterministic, grounded, no LLM)
 # --------------------------------------------------------------------------- #
+def repo_link_abs(repo_dir) -> Path:
+    """Absolute repo dir for building RELATIVE source links: resolves the parent but keeps
+    the last component, so a ``raw/code/<slug>`` symlink to a checkout elsewhere stays the
+    link base (links stay inside the wiki repo) instead of its target."""
+    rd = Path(repo_dir)
+    return rd.parent.resolve() / rd.name if rd.is_symlink() else rd.resolve()
+
+
 def catalog_rel_path(module_path: str) -> str:
     """Map a module file path to its catalog page path (mirrors the source tree)."""
     p = module_path
-    if p.endswith(".py"):
-        p = p[:-3]
+    for ext in (".py", ".lean"):
+        if p.endswith(ext):
+            p = p[: -len(ext)]
+            break
     return f"{p}.md"
 
 
@@ -616,7 +626,7 @@ def emit_catalogs(
         raise ValueError(f"catalog mode must be one of {CATALOG_MODES}, got {mode!r}")
     wiki_slug_dir = Path(wiki_slug_dir)
     catalog_dir = wiki_slug_dir / "catalog"
-    repo_abs = Path(repo_dir).resolve() if repo_dir else None
+    repo_abs = repo_link_abs(repo_dir) if repo_dir else None
     docs = documentable_symbols(graph)
     if mode == "index":
         return set(docs), []

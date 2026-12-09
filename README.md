@@ -105,7 +105,7 @@ source, ingested and compared in the [survey](https://github.com/vlasenkoalexey/
 |---|---|---|---|---|---|
 | **Specialization** | Grounded markdown wiki you own — for trusted agent retrieval | Agent-written docs — an LLM reads the repo and writes the pages | Multi-modal knowledge graph (code + docs + media) | Visual codebase onboarding — explore it as a graph | Zero-setup hosted docs for public repos |
 | **Output** | ✅ Markdown wiki — pages in your git repo | ✅ Markdown docs — pages in your git repo | ➖ Knowledge graph (HTML + JSON) | ➖ React-Flow graph dashboard | ❌ Hosted web docs only |
-| **Code structure from** | ✅ **SCIP** — compiler-grade symbol resolution (scip-python / scip-clang). **Full semantic mapping** | ❌ **nothing** — no parser at all; the LLM reads source with filesystem + shell tools | ➖ tree-sitter AST, **name-based** (20 languages). Syntactic mapping. | ➖ tree-sitter AST, **name-based**. Syntactic mapping. | ❔ Gemini (closed) |
+| **Code structure from** | ✅ **SCIP** — compiler-grade symbol resolution (scip-python / scip-clang / Lean's own `.ilean`). **Full semantic mapping** | ❌ **nothing** — no parser at all; the LLM reads source with filesystem + shell tools | ➖ tree-sitter AST, **name-based** (20 languages). Syntactic mapping. | ➖ tree-sitter AST, **name-based**. Syntactic mapping. | ❔ Gemini (closed) |
 | **Faithfulness** | ✅ **Citation linter is a hard build gate**; uncited → `[!inferred]` | ➖ **claims sidecar** — per-page claims cite line ranges with content hashes, re-checked when the evidence drifts; the prose itself is not gated, and there is no symbol index | ➖ `EXTRACTED / INFERRED / AMBIGUOUS` labels — honest, not gated | ❌ LLM per-node summaries, unverified | ❌ *"AI-generated map, not a source of truth"* |
 | **Coverage** | ✅ **Deterministic set-difference** — every module gets a page | ❔ whatever the agent chooses to visit — unbounded | ➖ Leiden community clustering | ➖ analyzes discovered files — no stated completeness | ❔ not specified |
 | **Inputs** | ➖ code + prose (docs / articles) | ➖ code repos only | ✅ **widest** — code, SQL, shell, docs, papers, images, audio/video | ➖ code + docs / LLM-wikis | ➖ code repos only |
@@ -164,6 +164,9 @@ call for navigation, the wrong one for *citeable* grounding.
 Because grounding is SCIP (language-neutral), **languages are pluggable**: Python + C++ are built in;
 **TS/JS, Go, and Rust** use their own SCIP indexers. All indexers are installed *on demand* — `prepare`
 detects the language and installs what it needs into a user prefix rather than bundling everything up front.
+**Lean 4** needs no separate indexer: Lake already writes an `.ilean` file per module (every declaration
+and every reference, the data the Lean language server uses), and wikify converts those into SCIP —
+`prepare` runs `lake build` first when they are stale.
 
 ## Why a wiki, not a graph or a vector index
 

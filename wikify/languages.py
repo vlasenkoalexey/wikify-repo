@@ -19,7 +19,7 @@ from typing import Callable
 
 import typer
 
-from . import scip_index
+from . import lean_index, scip_index
 
 
 @dataclass(frozen=True)
@@ -61,20 +61,30 @@ LANGS: dict[str, Lang] = {
         'Darwin) echo apple-darwin;; *) echo unknown-linux-gnu;; esac).gz" '
         '| gunzip -c > ~/.local/bin/rust-analyzer && chmod +x ~/.local/bin/rust-analyzer)',
         ".rust.scip", lambda d, o: scip_index.run_rust_analyzer(d, o)),
+    "lean": Lang(
+        # No SCIP indexer exists for Lean; Lake's own .ilean files (written by `lake build`)
+        # carry declarations + references, converted by wikify/lean_index.py. `lake` is
+        # needed only to refresh stale .ilean files.
+        "lean", "Lean 4", (".lean",), ("lakefile.toml", "lakefile.lean", "lean-toolchain"),
+        "lake",
+        "curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh "
+        "| sh -s -- -y --default-toolchain none",
+        ".lean.scip", lambda d, o: lean_index.run_lean_index(d, o, echo=typer.echo)),
 }
 
 # Where language installers drop binaries; prepended to PATH after an install so the
 # fresh binary resolves in this process (e.g. `go install` → ~/go/bin, the rust-analyzer
 # fallback → ~/.local/bin) without requiring a shell restart.
-_INSTALL_BIN_DIRS = ("~/.local/bin", "~/go/bin", "~/.cargo/bin", "~/.wikify/vendor/bin")
+_INSTALL_BIN_DIRS = ("~/.local/bin", "~/go/bin", "~/.cargo/bin", "~/.elan/bin",
+                     "~/.wikify/vendor/bin")
 
 # Languages ``prepare`` auto-runs from detection. Python has its own sharding/AST-fallback path
 # and C++ needs a compile DB, so both are handled specially in cli.py; these three are uniform
 # "detect → ensure indexer → run".
-AUTO_RUN: tuple[str, ...] = ("typescript", "go", "rust")
+AUTO_RUN: tuple[str, ...] = ("typescript", "go", "rust", "lean")
 
 _MIN_FILES = 3
-_SKIP_DIRS = {".git", "node_modules", "third_party", "vendor", "target",
+_SKIP_DIRS = {".git", "node_modules", "third_party", "vendor", "target", ".lake",
               "build", "dist", ".venv", "venv", "__pycache__"}
 _WALK_CAP = 20000  # bound detection cost on huge repos (markers catch the common case first)
 

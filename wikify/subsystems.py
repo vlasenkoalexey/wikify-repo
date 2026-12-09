@@ -414,11 +414,14 @@ def subsystem_for_prefix(
     slug: str | None = None,
     seeds_per: int = DEFAULT_SEEDS,
     excludes: tuple[str, ...] = PLANNER_EXCLUDES,
+    exclude_prefixes: list[str] | tuple[str, ...] = (),
 ) -> Subsystem | None:
     """One subsystem for a user-named directory (config ``seeds: (subsystem: <prefix>)``).
 
     Every library module at or under ``prefix`` is included, whatever the tree split
-    would have done. Returns None when no documentable module lives there."""
+    would have done, except those at or under an ``exclude_prefixes`` entry (directories
+    another, more specific config entry owns). Returns None when no documentable module
+    lives there."""
     prefix = prefix.strip().strip("/")
     if prefix == ".":          # "." names the repo root, like ""
         prefix = ""
@@ -432,6 +435,8 @@ def subsystem_for_prefix(
         return None
     mods = _modules(graph, excludes)
     files = sorted(f for f in mods if f == prefix or f.startswith(prefix + "/") or not prefix)
+    inner = [q.strip().strip("/") for q in exclude_prefixes]
+    files = [f for f in files if not any(f == q or f.startswith(q + "/") for q in inner if q)]
     if not files:
         return None
     symbols = [m for f in files for m in mods[f]]
